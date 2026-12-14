@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.trileo.dev/v1/sandboxes/wake-sandbox-command.schema.json",
+  "title": "WakeSandboxCommand",
+  "description": "Asks for the project's sandbox to run again if it was put to sleep for being idle, and returns the stored state immediately. Never provisions, never overrides a deliberate stop and never waits on the cluster. Idempotent by desired state; an envelope idempotencyKey is ignored.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "projectId"
+  ],
+  "properties": {
+    "projectId": {
+      "type": "string",
+      "format": "uuid"
+    }
+  }
+}

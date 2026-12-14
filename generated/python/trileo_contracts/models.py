@@ -484,6 +484,10 @@ class StopSandboxCommand(TypedDict):
     projectId: str
 
 
+class WakeSandboxCommand(TypedDict):
+    projectId: str
+
+
 class GetCurrentSessionQuery(TypedDict):
     pass
 

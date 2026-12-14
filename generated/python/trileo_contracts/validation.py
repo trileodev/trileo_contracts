@@ -968,6 +968,16 @@ def is_stop_sandbox_command(value: Any) -> bool:
     return _is_valid("https://contracts.trileo.dev/v1/sandboxes/stop-sandbox-command.schema.json", value)
 
 
+def validate_wake_sandbox_command(value: Any) -> None:
+    """Raise ContractViolation unless *value* is a valid WakeSandboxCommand."""
+    _validate("https://contracts.trileo.dev/v1/sandboxes/wake-sandbox-command.schema.json", value)
+
+
+def is_wake_sandbox_command(value: Any) -> bool:
+    """True when *value* is a valid WakeSandboxCommand."""
+    return _is_valid("https://contracts.trileo.dev/v1/sandboxes/wake-sandbox-command.schema.json", value)
+
+
 def validate_get_current_session_query(value: Any) -> None:
     """Raise ContractViolation unless *value* is a valid GetCurrentSessionQuery."""
     _validate("https://contracts.trileo.dev/v1/sessions/get-current-session-query.schema.json", value)
