@@ -2147,6 +2147,23 @@ SCHEMAS: Final[dict[str, dict[str, Any]]] = {
             },
         },
     },
+    "https://contracts.trileo.dev/v1/sandboxes/wake-sandbox-command.schema.json": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "$id": "https://contracts.trileo.dev/v1/sandboxes/wake-sandbox-command.schema.json",
+        "title": "WakeSandboxCommand",
+        "description": "Asks for the project's sandbox to run again if it was put to sleep for being idle, and returns the stored state immediately. Never provisions, never overrides a deliberate stop and never waits on the cluster. Idempotent by desired state; an envelope idempotencyKey is ignored.",
+        "type": "object",
+        "additionalProperties": False,
+        "required": [
+            "projectId",
+        ],
+        "properties": {
+            "projectId": {
+                "type": "string",
+                "format": "uuid",
+            },
+        },
+    },
     "https://contracts.trileo.dev/v1/sessions/get-current-session-query.schema.json": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "$id": "https://contracts.trileo.dev/v1/sessions/get-current-session-query.schema.json",
@@ -2826,6 +2843,7 @@ SCHEMA_BY_TITLE: Final[dict[str, str]] = {
     "SandboxStatus": "https://contracts.trileo.dev/v1/sandboxes/sandbox-status.schema.json",
     "StartSandboxCommand": "https://contracts.trileo.dev/v1/sandboxes/start-sandbox-command.schema.json",
     "StopSandboxCommand": "https://contracts.trileo.dev/v1/sandboxes/stop-sandbox-command.schema.json",
+    "WakeSandboxCommand": "https://contracts.trileo.dev/v1/sandboxes/wake-sandbox-command.schema.json",
     "GetCurrentSessionQuery": "https://contracts.trileo.dev/v1/sessions/get-current-session-query.schema.json",
     "ListSessionsQuery": "https://contracts.trileo.dev/v1/sessions/list-sessions-query.schema.json",
     "RevokeAllSessionsCommand": "https://contracts.trileo.dev/v1/sessions/revoke-all-sessions-command.schema.json",

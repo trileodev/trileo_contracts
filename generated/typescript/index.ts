@@ -85,6 +85,7 @@ export type { SandboxResponse } from "./schemas/sandboxes/sandbox-response.js";
 export type { SandboxStatus } from "./schemas/sandboxes/sandbox-status.js";
 export type { StartSandboxCommand } from "./schemas/sandboxes/start-sandbox-command.js";
 export type { StopSandboxCommand } from "./schemas/sandboxes/stop-sandbox-command.js";
+export type { WakeSandboxCommand } from "./schemas/sandboxes/wake-sandbox-command.js";
 export type { GetCurrentSessionQuery } from "./schemas/sessions/get-current-session-query.js";
 export type { ListSessionsQuery } from "./schemas/sessions/list-sessions-query.js";
 export type { RevokeAllSessionsCommand } from "./schemas/sessions/revoke-all-sessions-command.js";

@@ -62,5 +62,6 @@ export const SUBJECTS = {
   "sandboxesGet": "sandboxes.get.v1",
   "sandboxesStart": "sandboxes.start.v1",
   "sandboxesStop": "sandboxes.stop.v1",
+  "sandboxesWake": "sandboxes.wake.v1",
 } as const;
 export type SubjectName = typeof SUBJECTS[keyof typeof SUBJECTS];

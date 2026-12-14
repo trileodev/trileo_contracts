@@ -60,5 +60,6 @@
   "uploadsComplete": "uploads.complete.v1",
   "sandboxesGet": "sandboxes.get.v1",
   "sandboxesStart": "sandboxes.start.v1",
-  "sandboxesStop": "sandboxes.stop.v1"
+  "sandboxesStop": "sandboxes.stop.v1",
+  "sandboxesWake": "sandboxes.wake.v1"
 }
