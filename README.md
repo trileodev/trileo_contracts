@@ -146,9 +146,9 @@ then `id` descending; without a `status` filter every status is listed.
 
 These codes and their user-facing copy are unchanged by W4.
 
-## Project sandboxes (2.1)
+## Project sandboxes (2.1, 2.2)
 
-Project service is the only subscriber and the only owner of the sandbox lifecycle. All three
+Project service is the only subscriber and the only owner of the sandbox lifecycle. All four
 subjects use `OrganizationServiceRequest` and reply `SandboxResponse` inside `ServiceResponse`.
 
 | Subject | Payload | Notes |
@@ -156,6 +156,7 @@ subjects use `OrganizationServiceRequest` and reply `SandboxResponse` inside `Se
 | `sandboxes.get.v1` | `GetSandboxQuery` | Reads the stored state. A project that was never started answers `not_provisioned` and nothing is created |
 | `sandboxes.start.v1` | `StartSandboxCommand` | Sets the desired state to running and replies at once with the stored state; the first start of a project answers `provisioning` |
 | `sandboxes.stop.v1` | `StopSandboxCommand` | Sets the desired state to stopped and replies at once; a project with no sandbox answers `not_provisioned` |
+| `sandboxes.wake.v1` | `WakeSandboxCommand` | 2.2. Runs a sandbox again if it went to sleep for being idle, and replies at once with the stored state. Never provisions and never overrides a deliberate stop (see **Wake** below) |
 
 **Publisher.** The intended publisher is the Gateway, which forwards `organizationRole`; Project
 treats its absence as deny. No Gateway route exists yet, so today only tests and the cluster
@@ -166,11 +167,12 @@ AI → Project sandbox calls will get their own subject family (D27).
 the envelope), namespace, object name, image, replicas, resources, runtime class, node or status.
 `SandboxResponse` never carries a Service or DNS name, IP, port, node, pod, image or namespace;
 Project derives the address from the project ID internally. `idempotencyKey` is not required:
-start and stop are idempotent by desired state, and a key, if sent, is ignored.
+start, stop and wake are idempotent by desired state, and a key, if sent, is ignored. No payload
+can say that the project is active, choose an idle timeout or force a wake.
 
-**Polling.** Start and stop never wait on the cluster. `generation` is the operation identifier:
+**Polling.** Start, stop and wake never wait on the cluster. `generation` is the operation identifier:
 it rises by one on every change of desired state and on every new start after `failed`, and a
-repeated start or stop returns the same generation. Poll `sandboxes.get.v1` until the status for
+repeated start, stop or wake returns the same generation. Poll `sandboxes.get.v1` until the status for
 that generation is final (`running`, `stopped` or `failed`).
 
 **Statuses.** `not_provisioned` (never stored; `generation` 0, reason code and timestamps null),
@@ -193,16 +195,47 @@ ending), not an enum, so new codes need no contract change. `failed` always has 
 | `starting` | `RESTARTING` | The running sandbox lost readiness (crash, eviction, node restart) and is coming back |
 | `stopping`, `stopped` | `USER_REQUESTED` | Stopped by `sandboxes.stop.v1` |
 | `stopping`, `stopped` | `PROJECT_ARCHIVED` | The project was archived; restoring it does not start the sandbox |
-| `stopping`, `stopped` | `IDLE` | Reserved for 2.2's hibernation; never set in 2.1 |
+| `stopping`, `stopped` | `IDLE` | Hibernated (2.2): Project's reconciler stopped a `running` sandbox after no recorded activity for the idle timeout (15 minutes by default). The storage is kept; `sandboxes.wake.v1` runs it again |
+| `starting`, `stopping` | `WAKE` | 2.2: started by `sandboxes.wake.v1`. `stopping` with `WAKE` is a wake that arrived during an idle stop: the start follows once the stop completes |
 
-**Error codes.** New: `SANDBOX_RUNTIME_DISABLED` (503, `retryable: false`: start or stop while the
-runtime is turned off; get still answers) and `SANDBOX_LIMIT_REACHED` (409, `retryable: false`:
-the organization already has its maximum of live sandboxes). Reused: `VALIDATION_FAILED` (including
-any other envelope or an extra payload field), `RESOURCE_NOT_FOUND`, `FORBIDDEN`, `INTERNAL_ERROR`.
+From 2.2, an explicit `sandboxes.start.v1` of a `stopped` sandbox is `starting` with a null reason,
+so a wake and an explicit start can be told apart.
+
+**Wake (2.2).** `sandboxes.wake.v1` is "make this project's sandbox run if it was put to sleep, and
+say what state it is in". The lowest project role (`viewer`) may send it; Project decides. A wake is
+never an error because of the sandbox's state: the caller always gets the state and decides.
+
+| Stored state | Wake does | Reply |
+|---|---|---|
+| none | nothing, creates nothing | `not_provisioned`, generation 0 |
+| `running` | records activity | unchanged |
+| `provisioning`, `starting` | nothing | unchanged |
+| `stopped` / `IDLE` | starts it: generation + 1, reason `WAKE` | `starting` |
+| `stopping` / `IDLE` | defers a start until the stop completes: generation + 1, reason `WAKE` | `stopping` |
+| `stopped` or `stopping` for any other reason | nothing; a wake never overrides a deliberate stop | unchanged |
+| `failed`, after a cooldown since the failure (30 s by default) | starts it again: generation + 1, reason `WAKE` | `starting` |
+| `failed`, inside the cooldown | nothing | unchanged |
+
+An editor who wants to start a deliberately stopped sandbox uses `sandboxes.start.v1`. Only
+requests Project observes count as activity: `sandboxes.start.v1` and `sandboxes.wake.v1` do,
+`sandboxes.get.v1` (status polling) never does. A wake obeys the same organization live limit as
+a start (`409 SANDBOX_LIMIT_REACHED`, nothing changes). The intended publisher is the Gateway only, as for the other three subjects.
+
+**Error codes.** New in 2.1: `SANDBOX_RUNTIME_DISABLED` (503, `retryable: false`: start, stop or
+wake while the runtime is turned off; get still answers) and `SANDBOX_LIMIT_REACHED` (409,
+`retryable: false`: the organization already has its maximum of live sandboxes). New in 2.2:
+
+| Code | Status | `retryable` | When |
+|---|---|---|---|
+| `SANDBOX_WAKE_THROTTLED` | 429 | true | A wake would exceed the per-project cap of wake-originated starts in a rolling hour (10 by default). Nothing changes. `details.retryAfterSeconds` is an integer ≥ 1; the Gateway sets `Retry-After` from it. An explicit start is not counted |
+
+Reused: `VALIDATION_FAILED` (including any other envelope or an extra payload field),
+`RESOURCE_NOT_FOUND`, `FORBIDDEN`, `INTERNAL_ERROR`.
 
 **Screen mapping (for S5, 2.2/2.7/2.8).** `not_provisioned` and `provisioning` → setting up a new
-project; `stopped` and `stopping` → sleeping; `starting` → waking; `running` → ready; `failed` →
-couldn't wake.
+project; `stopped` and `stopping` with `IDLE` → sleeping; `stopping` with `WAKE` and `starting` →
+waking; `stopped` or `stopping` for another reason → stopped on purpose; `running` → ready;
+`failed` → couldn't wake.
 
 Run `uv sync --frozen --extra dev` once, then `npm run check:generated`, `npm run verify`
 and `npm run build`. CI runs those checks with Node 24 and Python 3.14. npm dependencies
