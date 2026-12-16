@@ -192,6 +192,7 @@ ending), not an enum, so new codes need no contract change. `failed` always has 
 | `failed` | `CLUSTER_UNAVAILABLE` | The cluster stayed unreachable past the deadline |
 | `failed` | `PROVISION_TIMEOUT`, `START_TIMEOUT` | First provisioning, or a later start, passed its deadline with no other cause |
 | `failed` | `STOP_TIMEOUT` | A stop passed its deadline with the cluster reachable |
+| `failed` | `DATABASE_UNAVAILABLE` | The project's preview database could not be provisioned before the provisioning deadline (2.3) |
 | `starting` | `RESTARTING` | The running sandbox lost readiness (crash, eviction, node restart) and is coming back |
 | `stopping`, `stopped` | `USER_REQUESTED` | Stopped by `sandboxes.stop.v1` |
 | `stopping`, `stopped` | `PROJECT_ARCHIVED` | The project was archived; restoring it does not start the sandbox |
@@ -228,6 +229,7 @@ wake while the runtime is turned off; get still answers) and `SANDBOX_LIMIT_REAC
 | Code | Status | `retryable` | When |
 |---|---|---|---|
 | `SANDBOX_WAKE_THROTTLED` | 429 | true | A wake would exceed the per-project cap of wake-originated starts in a rolling hour (10 by default). Nothing changes. `details.retryAfterSeconds` is an integer ≥ 1; the Gateway sets `Retry-After` from it. An explicit start is not counted |
+| `TARGET_KIND_UNSUPPORTED` | 409 | false | A start of a project whose target kind has no framework provider; nothing is written (2.3) |
 
 Reused: `VALIDATION_FAILED` (including any other envelope or an extra payload field),
 `RESOURCE_NOT_FOUND`, `FORBIDDEN`, `INTERNAL_ERROR`.
